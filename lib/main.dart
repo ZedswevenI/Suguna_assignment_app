@@ -35,16 +35,23 @@ Future<void> _tryMdmSilentLogin() async {
     if (enrollmentNumber == null || enrollmentNumber.isEmpty) return;
 
     final storage = Get.find<StorageService>();
-    if (storage.isLoggedIn) return;
+    final previous = storage.managedStudent;
+    if (storage.isLoggedIn) {
+      if (previous == enrollmentNumber) return;
+      // The tablet was given to another student: nothing of the previous one
+      // may be seen or used.
+      if (previous != null) storage.clearStudent();
+    }
 
     final apiService = ServiceLocator.get<AssignmentApiServices>();
     final response = await apiService.login(enrollmentNumber);
     if (response['status'] == true || response['status'] == 'true') {
       Session.instance.currentUser = response;
       storage.saveUser(response);
+      storage.managedStudent = enrollmentNumber;
     }
   } catch (e) {
-    debugPrint('MDM silent login failed: $e');
+    debugPrint('MDM silent login failed: ${e.runtimeType}');
   }
 }
 
